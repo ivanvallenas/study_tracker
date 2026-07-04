@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="theme-color" content="#0f1117"/>
+  <title>StudyTrack</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222636;
+      --border: rgba(255,255,255,0.07);
+      --accent: #6c8fff;
+      --accent2: #a78bfa;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --radius: 16px;
+      --font: 'DM Sans', sans-serif;
+      --mono: 'DM Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      max-width: 430px;
+      margin: 0 auto;
+      padding-bottom: 80px;
+      position: relative;
+    }
+
+    /* ── SCREENS ── */
+    .screen { display: none; flex-direction: column; min-height: 100vh; }
+    .screen.active { display: flex; }
+
+    /* ── NAV BAR ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 56px 20px 16px;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
+    }
+    .topbar h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
+    .topbar .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    /* ── BOTTOM NAV ── */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 50%;
+      transform: translateX(-50%);
+      width: 100%; max-width: 430px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      z-index: 100;
+    }
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 0 14px;
+      gap: 4px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      border: none;
+      background: none;
+      transition: color 0.2s;
+    }
+    .nav-item.active { color: var(--accent); }
+    .nav-item svg { width: 22px; height: 22px; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin: 0 16px 12px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:active { transform: scale(0.97); opacity: 0.9; }
+    .btn-ghost { background: var(--surface2); color: var(--text); }
+    .btn-ghost:active { transform: scale(0.97); }
+    .btn-danger { background: rgba(248,113,113,0.15); color: var(--red); }
+    .btn-full { width: 100%; }
+    .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 10px; }
+
+    /* ── HOME SCREEN ── */
+    #home .course-list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+    .course-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .course-row:active { border-color: var(--accent); }
+    .course-row-left { display: flex; flex-direction: column; gap: 4px; }
+    .course-row-name { font-size: 16px; font-weight: 600; }
+    .course-row-meta { font-size: 12px; color: var(--muted); }
+    .course-row-right { display: flex; align-items: center; gap: 12px; }
+    .week-badge {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--surface2);
+    }
+    .week-badge.green { color: var(--green); background: rgba(74,222,128,0.1); }
+    .week-badge.yellow { color: var(--yellow); background: rgba(250,204,21,0.1); }
+    .week-badge.red { color: var(--red); background: rgba(248,113,113,0.1); }
+    .week-badge.none { color: var(--muted); }
+    .chevron { color: var(--muted); }
+
+    /* ── ADD COURSE BUTTON ── */
+    .add-course-btn {
+      margin: 8px 16px 0;
+      background: transparent;
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      width: calc(100% - 32px);
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+    .add-course-btn:active { border-color: var(--accent); color: var(--accent); }
+
+    /* ── SESSION SCREEN ── */
+    #session .session-header {
+      padding: 56px 20px 20px;
+    }
+    #session .course-name-big {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+    }
+    #session .session-meta {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .timer-display {
+      margin: 10px 16px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 36px 20px;
+      text-align: center;
+    }
+    .timer-digits {
+      font-family: var(--mono);
+      font-size: 56px;
+      font-weight: 500;
+      letter-spacing: -2px;
+      color: var(--text);
+      line-height: 1;
+    }
+    .timer-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .session-actions {
+      padding: 16px;
+      display: flex;
+      gap: 10px;
+    }
+    .session-actions .btn { flex: 1; }
+
+    /* ── STATS SCREEN ── */
+    #stats .course-selector {
+      margin: 0 16px 16px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    #stats .course-selector::-webkit-scrollbar { display: none; }
+    .course-chip {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+    .course-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Chart */
+    .chart-wrap {
+      position: relative;
+      height: 180px;
+      margin: 4px 0 16px;
+    }
+    canvas#chart { width: 100%; height: 100%; }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 0 16px 12px;
+    }
+    .stat-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .stat-cell .label { font-size: 11px; color: var(--muted); letter-spacing: 0.5px; margin-bottom: 6px; }
+    .stat-cell .value { font-family: var(--mono); font-size: 22px; font-weight: 500; }
+    .stat-cell .value.green { color: var(--green); }
+    .stat-cell .value.yellow { color: var(--yellow); }
+    .stat-cell .value.red { color: var(--red); }
+
+    /* ── MODALS ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 200;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      padding: 24px 20px 36px;
+      width: 100%;
+      max-width: 430px;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+    .modal-handle {
+      width: 40px; height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 0 auto 20px;
+    }
+    .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+    .input-group { margin-bottom: 14px; }
+    .input-group label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .input-group input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-group input:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .modal-actions .btn { flex: 1; }
+
+    /* ── EXPORT TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--green);
+      color: #000;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 10px 20px;
+      border-radius: 20px;
+      opacity: 0;
+      transition: all 0.3s ease;
+      pointer-events: none;
+      z-index: 300;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      text-align: center;
+      padding: 48px 32px;
+      color: var(--muted);
+    }
+    .empty .icon { font-size: 40px; margin-bottom: 12px; }
+    .empty p { font-size: 14px; line-height: 1.6; }
+
+    /* Settings */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 14px; }
+    .setting-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     HOME SCREEN
+══════════════════════════════════════ -->
+<div class="screen active" id="home">
+  <div class="topbar">
+    <div>
+      <h1>StudyTrack</h1>
+      <div class="sub" id="home-date"></div>
+    </div>
+    <div style="font-size:22px;">📚</div>
+  </div>
+
+  <div class="card" style="margin: 0 16px 16px;">
+    <div class="card-title">Esta semana</div>
+    <div style="display:flex; gap:16px; align-items:center;">
+      <div style="flex:1;">
+        <div style="font-family:var(--mono); font-size:32px; font-weight:500;" id="home-total-hrs">0:00</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;">horas estudiadas</div>
+      </div>
+      <div style="flex:1;">
+        <div style="font-family:var(--mono); font-size:32px; font-weight:500;" id="home-pct">—</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;">% de meta global</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="course-list" id="course-list"></div>
+
+  <button class="add-course-btn" onclick="openAddCourse()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Agregar curso
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════
+     SESSION SCREEN
+══════════════════════════════════════ -->
+<div class="screen" id="session">
+  <div class="session-header">
+    <button onclick="goHome()" style="background:none;border:none;color:var(--muted);font-family:var(--font);font-size:14px;cursor:pointer;padding:0;display:flex;align-items:center;gap:6px;margin-bottom:16px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      Cursos
+    </button>
+    <div class="course-name-big" id="session-course-name"></div>
+    <div class="session-meta" id="session-meta"></div>
+  </div>
+
+  <div class="timer-display">
+    <div class="timer-digits" id="timer-digits">0:00:00</div>
+    <div class="timer-label" id="timer-label">Listo para estudiar</div>
+  </div>
+
+  <div class="session-actions">
+    <button class="btn btn-ghost" id="btn-pause" onclick="togglePause()" style="display:none;">Pausar</button>
+    <button class="btn btn-primary btn-full" id="btn-start" onclick="startSession()">Iniciar sesión</button>
+  </div>
+
+  <div style="padding: 0 16px;">
+    <div class="card-title" style="margin-bottom:12px;">Sesiones anteriores</div>
+    <div id="session-history"></div>
+  </div>
+</div>
+
+<!-- STATS SCREEN -->
+<div class="screen" id="stats">
+  <div class="topbar">
+    <div>
+      <h1>Estadísticas</h1>
+      <div class="sub">Progreso semanal</div>
+    </div>
+  </div>
+
+  <div class="course-selector" id="stats-chips"></div>
+
+  <div class="card" style="margin: 0 16px 12px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <div class="card-title" style="margin-bottom:0;">% de meta por semana</div>
+      <button onclick="openDateRange()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-family:var(--font);font-size:11px;padding:5px 10px;cursor:pointer;display:flex;align-items:center;gap:5px;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="date-range-label">Ult. 8 sem.</span>
+      </button>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+    </div>
+    <div style="display:flex; gap:12px; justify-content:center; font-size:11px; color:var(--muted); margin-top:8px; flex-wrap:wrap;">
+      <span><span style="color:var(--green);">&#9679;</span> Cumplió (>=100%)</span>
+      <span><span style="color:var(--yellow);">&#9679;</span> Parcial (>=50%)</span>
+      <span><span style="color:var(--red);">&#9679;</span> No cumplió</span>
+    </div>
+  </div>
+
+  <div class="stats-grid" id="stats-grid"></div>
+
+  <div style="padding: 0 16px;">
+    <button class="btn btn-ghost btn-full" style="margin-bottom:10px;" onclick="exportData()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+      Exportar para WhatsApp
+    </button>
+  </div>
+</div>
+
+<!-- MODAL: DATE RANGE -->
+<div class="modal-overlay" id="modal-date-range">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Rango de semanas</div>
+    <div class="input-group">
+      <label>Desde</label>
+      <input type="date" id="input-date-from" style="color-scheme:dark;"/>
+    </div>
+    <div class="input-group">
+      <label>Hasta</label>
+      <input type="date" id="input-date-to" style="color-scheme:dark;"/>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+      <button class="btn btn-ghost btn-sm" onclick="setQuickRange(4)">Ult. 4 sem.</button>
+      <button class="btn btn-ghost btn-sm" onclick="setQuickRange(8)">Ult. 8 sem.</button>
+      <button class="btn btn-ghost btn-sm" onclick="setQuickRange(12)">Ult. 12 sem.</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-date-range')">Cancelar</button>
+      <button class="btn btn-primary" onclick="applyDateRange()">Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SETTINGS SCREEN
+══════════════════════════════════════ -->
+<div class="screen" id="settings">
+  <div class="topbar">
+    <div><h1>Ajustes</h1></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Mis cursos</div>
+    <div id="settings-courses"></div>
+  </div>
+  <div class="card" style="margin: 0 16px 12px;">
+    <div class="card-title">Datos</div>
+    <div class="setting-row" style="border-bottom:none; padding-top:0;">
+      <div>
+        <div class="setting-label">Importar CSV</div>
+        <div class="setting-sub">Carga sesiones desde un archivo CSV</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('csv-file-input').click()">
+        Cargar
+      </button>
+    </div>
+    <input type="file" id="csv-file-input" accept=".csv,.txt" style="display:none;" onchange="importCSV(event)"/>
+    <div style="margin-top:10px; padding:10px 12px; background:var(--surface2); border-radius:10px; font-size:11px; color:var(--muted); line-height:1.6;">
+      Formato esperado:<br/>
+      <span style="font-family:var(--mono); color:rgba(255,255,255,0.4);">Semana,Curso,Fecha,HoraInicio,Duracion</span><br/>
+      <span style="font-family:var(--mono); color:rgba(255,255,255,0.4);">14,Frances,29/06/2026,09:00,01:30:00</span>
+    </div>
+  </div>
+  <div style="padding: 0 16px 16px;">
+    <button class="btn btn-danger btn-full" onclick="openModal('modal-confirm-clear')">Borrar todos los datos</button>
+  </div>
+</div>
+
+<!-- MODAL: CONFIRM CLEAR ALL -->
+<div class="modal-overlay" id="modal-confirm-clear">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" style="color:var(--red);">&#9888; Borrar todo</div>
+    <p style="color:var(--muted);font-size:14px;line-height:1.7;">Esto eliminara <strong style="color:var(--text);">todos los cursos y sesiones</strong> guardados en este dispositivo. Esta accion no se puede deshacer.</p>
+    <div class="modal-actions" style="margin-top:24px;">
+      <button class="btn btn-ghost" onclick="closeModal('modal-confirm-clear')">Cancelar</button>
+      <button class="btn btn-danger" onclick="clearAllData()">Si, borrar todo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMPORT RESULT -->
+<div class="modal-overlay" id="modal-import-result">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Importacion completada</div>
+    <div id="import-result-body" style="color:var(--muted);font-size:14px;line-height:1.7;"></div>
+    <div class="modal-actions" style="margin-top:20px;">
+      <button class="btn btn-primary btn-full" onclick="closeModal('modal-import-result')">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     BOTTOM NAV
+══════════════════════════════════════ -->
+<nav class="bottom-nav">
+  <button class="nav-item active" id="nav-home" onclick="showScreen('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    Inicio
+  </button>
+  <button class="nav-item" id="nav-stats" onclick="showScreen('stats')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    Stats
+  </button>
+  <button class="nav-item" id="nav-settings" onclick="showScreen('settings')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    Ajustes
+  </button>
+</nav>
+
+<!-- ══════════════════════════════════════
+     MODAL: ADD COURSE
+══════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Agregar curso</div>
+    <div class="input-group">
+      <label>Nombre del curso</label>
+      <input type="text" id="input-course-name" placeholder="Ej: Francés, GCP, Python..."/>
+    </div>
+    <div class="input-group">
+      <label>Meta semanal (horas)</label>
+      <input type="number" id="input-goal" placeholder="Ej: 4" min="0.5" step="0.5"/>
+    </div>
+    <div class="input-group">
+      <label>Máximo por sesión (horas)</label>
+      <input type="number" id="input-max-session" placeholder="Ej: 2" min="0.5" step="0.5"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveCourse()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EDIT GOAL -->
+<div class="modal-overlay" id="modal-edit-goal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="edit-goal-title">Editar curso</div>
+    <div class="input-group">
+      <label>Meta semanal (horas)</label>
+      <input type="number" id="input-new-goal" placeholder="Ej: 5" min="0.5" step="0.5"/>
+    </div>
+    <div class="input-group">
+      <label>Máximo por sesión (horas)</label>
+      <input type="number" id="input-new-max-session" placeholder="Ej: 2" min="0.5" step="0.5"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit-goal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveGoal()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DELETE COURSE -->
+<div class="modal-overlay" id="modal-delete">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Eliminar curso</div>
+    <p style="color:var(--muted);font-size:14px;line-height:1.6;">¿Eliminar <strong id="delete-course-name" style="color:var(--text);"></strong> y todos sus datos? Esta acción no se puede deshacer.</p>
+    <div class="modal-actions" style="margin-top:24px;">
+      <button class="btn btn-ghost" onclick="closeModal('modal-delete')">Cancelar</button>
+      <button class="btn btn-danger" onclick="deleteCourse()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ALARM (max session reached) -->
+<div class="modal-overlay" id="modal-alarm">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="text-align:center;font-size:36px;margin-bottom:8px;">⏰</div>
+    <div class="modal-title" style="text-align:center;color:var(--yellow);">¡Tiempo máximo alcanzado!</div>
+    <p style="color:var(--muted);font-size:14px;line-height:1.7;text-align:center;">
+      Llevas <strong id="alarm-max-hrs" style="color:var(--text);"></strong> estudiando <strong id="alarm-course-name" style="color:var(--text);"></strong>.<br/>
+      Es momento de descansar.
+    </p>
+    <div class="modal-actions" style="margin-top:20px;flex-direction:column;gap:8px;">
+      <button class="btn btn-primary btn-full" onclick="finishSession()">✓ Finalizar y guardar</button>
+      <button class="btn btn-ghost btn-full" onclick="closeModal('modal-alarm')">Continuar de todos modos</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ORPHAN SESSION -->
+<div class="modal-overlay" id="modal-orphan">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="text-align:center;font-size:32px;margin-bottom:8px;">🔍</div>
+    <div class="modal-title">Sesión sin finalizar</div>
+    <p style="color:var(--muted);font-size:14px;line-height:1.7;">
+      Había una sesión de <strong id="orphan-course-name" style="color:var(--text);"></strong> activa desde el <strong id="orphan-start-time" style="color:var(--text);"></strong>.
+    </p>
+    <div style="background:var(--surface2);border-radius:10px;padding:14px;margin:14px 0;text-align:center;">
+      <div style="font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Tiempo transcurrido (máx)</div>
+      <div id="orphan-elapsed" style="font-family:var(--mono);font-size:28px;color:var(--yellow);"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" onclick="discardOrphan()">Descartar</button>
+      <button class="btn btn-primary" onclick="saveOrphan()">Guardar sesión</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+// DATA LAYER
+// ══════════════════════════════════════
+const STORAGE_KEY = 'studytrack_v1';
+
+function loadData() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { courses: [], sessions: [] };
+  } catch { return { courses: [], sessions: [] }; }
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+let db = loadData();
+
+// ── Helpers ──
+function getWeekKey(date = new Date()) {
+  const d = new Date(date);
+  const day = d.getDay() === 0 ? 6 : d.getDay() - 1; // Monday=0
+  d.setDate(d.getDate() - day);
+  return d.toISOString().slice(0, 10);
+}
+
+function fmtTime(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+    : `${m}:${String(s).padStart(2,'0')}`;
+}
+
+function fmtHours(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h > 0 ? `${h}:${String(m).padStart(2,'0')}h` : `${m}m`;
+}
+
+function getWeekSessions(courseId, weekKey) {
+  return db.sessions.filter(s => s.courseId === courseId && getWeekKey(new Date(s.startTime)) === weekKey);
+}
+
+function totalSecondsThisWeek(courseId, weekKey = getWeekKey()) {
+  return getWeekSessions(courseId, weekKey).reduce((a, s) => a + s.duration, 0);
+}
+
+function weekPct(courseId, weekKey = getWeekKey()) {
+  const c = db.courses.find(c => c.id === courseId);
+  if (!c || !c.goalSeconds) return 0;
+  const secs = totalSecondsThisWeek(courseId, weekKey);
+  return Math.round((secs / c.goalSeconds) * 100);
+}
+
+function pctColor(pct) {
+  if (pct >= 100) return 'green';
+  if (pct >= 50)  return 'yellow';
+  return 'red';
+}
+
+// ══════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════
+let currentScreen = 'home';
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  document.getElementById('nav-' + name)?.classList.add('active');
+  currentScreen = name;
+  if (name === 'home') renderHome();
+  if (name === 'stats') renderStats();
+  if (name === 'settings') renderSettings();
+}
+
+function goHome() {
+  if (timerRunning) {
+    // keep timer, just navigate
+  }
+  showScreen('home');
+}
+
+// ══════════════════════════════════════
+// HOME
+// ══════════════════════════════════════
+function renderHome() {
+  const dateEl = document.getElementById('home-date');
+  const weekKey = getWeekKey();
+  const now = new Date();
+  dateEl.textContent = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  // weekly totals across all courses
+  let totalSecs = 0;
+  let totalGoalSecs = 0;
+  db.courses.forEach(c => {
+    totalSecs += totalSecondsThisWeek(c.id, weekKey);
+    totalGoalSecs += c.goalSeconds || 0;
+  });
+  document.getElementById('home-total-hrs').textContent = fmtHours(totalSecs);
+  if (totalGoalSecs > 0) {
+    const pct = Math.round((totalSecs / totalGoalSecs) * 100);
+    const el = document.getElementById('home-pct');
+    el.textContent = pct + '%';
+    el.style.color = pct >= 100 ? 'var(--green)' : pct >= 50 ? 'var(--yellow)' : 'var(--red)';
+  } else {
+    document.getElementById('home-pct').textContent = '—';
+  }
+
+  const list = document.getElementById('course-list');
+  list.innerHTML = '';
+
+  if (db.courses.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="icon">📖</div><p>Aún no tienes cursos.<br>Agrega uno para empezar.</p></div>';
+    return;
+  }
+
+  db.courses.forEach(c => {
+    const secs = totalSecondsThisWeek(c.id, weekKey);
+    const pct = weekPct(c.id, weekKey);
+    const color = secs > 0 ? pctColor(pct) : 'none';
+    const goalHrs = fmtHours(c.goalSeconds || 0);
+
+    const row = document.createElement('div');
+    row.className = 'course-row';
+    row.innerHTML = `
+      <div class="course-row-left">
+        <div class="course-row-name">${c.name}</div>
+        <div class="course-row-meta">Meta: ${goalHrs}/sem · Esta semana: ${fmtHours(secs)}</div>
+      </div>
+      <div class="course-row-right">
+        <div class="week-badge ${color}">${secs > 0 ? pct + '%' : '—'}</div>
+        <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+    `;
+    row.onclick = () => openSession(c.id);
+    list.appendChild(row);
+  });
+}
+
+// ══════════════════════════════════════
+// SESSION
+// ══════════════════════════════════════
+let activeSession = null;
+let timerInterval = null;
+let timerSeconds = 0;
+let timerRunning = false;
+let timerPaused = false;
+let currentCourseId = null;
+
+function openSession(courseId) {
+  currentCourseId = courseId;
+  const c = db.courses.find(c => c.id === courseId);
+  document.getElementById('session-course-name').textContent = c.name;
+  const maxS = c.maxSessionSeconds || 4 * 3600;
+  document.getElementById('session-meta').textContent = `Meta semanal: ${fmtHours(c.goalSeconds || 0)} · Máx sesión: ${fmtHours(maxS)}`;
+  renderSessionHistory(courseId);
+
+  if (activeSession && activeSession.courseId === courseId) {
+    // already running this course
+    document.getElementById('btn-start').style.display = 'none';
+    document.getElementById('btn-pause').style.display = '';
+  } else {
+    document.getElementById('btn-start').style.display = '';
+    document.getElementById('btn-pause').style.display = 'none';
+    if (activeSession?.courseId !== courseId) {
+      timerSeconds = 0;
+      updateTimerDisplay();
+      document.getElementById('timer-label').textContent = 'Listo para estudiar';
+      document.getElementById('btn-start').textContent = 'Iniciar sesión';
+    }
+  }
+
+  showScreen('session');
+  document.getElementById('nav-home').classList.add('active');
+}
+
+function startSession() {
+  if (timerRunning) return;
+  const now = new Date();
+  activeSession = { courseId: currentCourseId, startTime: now.toISOString() };
+  timerSeconds = 0;
+  timerRunning = true;
+  timerPaused = false;
+
+  // Persist active session so we can detect orphans on next open
+  localStorage.setItem('activeSession', JSON.stringify(activeSession));
+
+  document.getElementById('btn-start').style.display = 'none';
+  document.getElementById('btn-pause').style.display = '';
+  document.getElementById('btn-pause').textContent = 'Pausar';
+  document.getElementById('timer-label').textContent = 'Sesión activa · ' + now.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+
+  const maxSecs = getMaxSessionSeconds();
+
+  timerInterval = setInterval(() => {
+    if (!timerPaused) {
+      timerSeconds++;
+      updateTimerDisplay();
+      updateTimerColor(maxSecs);
+      // Alarm at max
+      if (timerSeconds === maxSecs) {
+        triggerAlarm();
+      }
+    }
+  }, 1000);
+
+  // Show finish button
+  document.getElementById('btn-start').textContent = '✓ Finalizar sesión';
+  document.getElementById('btn-start').className = 'btn btn-primary btn-full';
+  document.getElementById('btn-start').style.display = '';
+  document.getElementById('btn-start').onclick = finishSession;
+}
+
+function getMaxSessionSeconds() {
+  const c = db.courses.find(c => c.id === currentCourseId);
+  return c?.maxSessionSeconds || 4 * 3600;
+}
+
+function updateTimerColor(maxSecs) {
+  const el = document.getElementById('timer-digits');
+  const remaining = maxSecs - timerSeconds;
+  if (remaining <= 300 && remaining > 0) {       // last 5 min: yellow warning
+    el.style.color = 'var(--yellow)';
+  } else if (timerSeconds >= maxSecs) {          // over limit: red
+    el.style.color = 'var(--red)';
+  } else {
+    el.style.color = 'var(--text)';
+  }
+}
+
+let alarmAudio = null;
+function triggerAlarm() {
+  // Vibrate
+  if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 800]);
+
+  // Web Audio beep
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const beep = (freq, start, dur) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = freq;
+      o.type = 'sine';
+      g.gain.setValueAtTime(0.4, ctx.currentTime + start);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
+      o.start(ctx.currentTime + start);
+      o.stop(ctx.currentTime + start + dur + 0.05);
+    };
+    beep(880, 0,   0.3);
+    beep(660, 0.4, 0.3);
+    beep(880, 0.8, 0.5);
+  } catch(e) {}
+
+  // Show alarm modal
+  const course = db.courses.find(c => c.id === currentCourseId);
+  const maxSecs2 = getMaxSessionSeconds();
+  const maxHrs = (maxSecs2 / 3600);
+  const maxHrsStr = maxHrs % 1 === 0 ? maxHrs + 'h' : maxHrs + 'h';
+  document.getElementById('alarm-course-name').textContent = course?.name || '';
+  document.getElementById('alarm-max-hrs').textContent = maxHrsStr;
+  openModal('modal-alarm');
+}
+
+function togglePause() {
+  if (!timerRunning) return;
+  timerPaused = !timerPaused;
+  document.getElementById('btn-pause').textContent = timerPaused ? 'Reanudar' : 'Pausar';
+  document.getElementById('timer-label').textContent = timerPaused ? 'En pausa' : 'Sesión activa';
+}
+
+function finishSession() {
+  if (!timerRunning) return;
+  clearInterval(timerInterval);
+  timerRunning = false;
+  localStorage.removeItem('activeSession');
+  closeModal('modal-alarm');
+
+  if (timerSeconds < 10) {
+    showToast('Sesión muy corta, no guardada');
+    resetSession();
+    return;
+  }
+
+  // Cap at max if over limit
+  const maxSecs = getMaxSessionSeconds();
+  const duration = Math.min(timerSeconds, maxSecs);
+
+  const session = {
+    id: Date.now().toString(),
+    courseId: activeSession.courseId,
+    startTime: activeSession.startTime,
+    duration
+  };
+  db.sessions.push(session);
+  saveData(db);
+  activeSession = null;
+
+  showToast('¡Sesión guardada! +' + fmtHours(duration));
+  resetSession();
+  renderSessionHistory(currentCourseId);
+  renderHome();
+}
+
+function resetSession() {
+  timerSeconds = 0;
+  timerPaused = false;
+  activeSession = null;
+  localStorage.removeItem('activeSession');
+  updateTimerDisplay();
+  document.getElementById('timer-digits').style.color = '';
+  document.getElementById('timer-label').textContent = 'Listo para estudiar';
+  document.getElementById('btn-start').textContent = 'Iniciar sesión';
+  document.getElementById('btn-start').onclick = startSession;
+  document.getElementById('btn-start').style.display = '';
+  document.getElementById('btn-pause').style.display = 'none';
+}
+
+function updateTimerDisplay() {
+  document.getElementById('timer-digits').textContent = fmtTime(timerSeconds);
+}
+
+function renderSessionHistory(courseId) {
+  const el = document.getElementById('session-history');
+  const sessions = db.sessions.filter(s => s.courseId === courseId)
+    .sort((a, b) => new Date(b.startTime) - new Date(a.startTime))
+    .slice(0, 20);
+
+  if (sessions.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px 0;">Sin sesiones registradas aún.</div>';
+    return;
+  }
+
+  el.innerHTML = sessions.map(s => {
+    const date = new Date(s.startTime);
+    const label = date.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
+    const time = date.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:14px;">${label} · ${time}</div>
+          <div style="font-family:var(--mono);font-size:13px;color:var(--accent);margin-top:2px;">${fmtHours(s.duration)}</div>
+        </div>
+        <button onclick="deleteSession('${s.id}')" style="background:none;border:none;cursor:pointer;padding:6px;color:var(--muted);flex-shrink:0;" title="Eliminar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function deleteSession(sessionId) {
+  db.sessions = db.sessions.filter(s => s.id !== sessionId);
+  saveData(db);
+  renderSessionHistory(currentCourseId);
+  renderHome();
+  showToast('Sesión eliminada');
+}
+
+// ══════════════════════════════════════
+// STATS
+// ══════════════════════════════════════
+let statsActiveCourse = null;
+let statsDateFrom = null; // null = use last 8 weeks default
+let statsDateTo = null;
+
+// ── Fake data for testing (injected into db.sessions at runtime) ──
+function injectFakeData() {
+  if (localStorage.getItem('fakeDataInjected')) return;
+  const fakeCourseId = '__fake__';
+  // Ensure a fake course exists
+  if (!db.courses.find(c => c.id === fakeCourseId)) {
+    db.courses.push({ id: fakeCourseId, name: 'Demo Curso', goalSeconds: 4 * 3600 });
+  }
+  // Generate sessions across weeks 14–20 (29/6/2026 to 10/8/2026)
+  const fakeWeeks = [
+    { monday: '2026-06-29', sessions: [{ h: 9, m: 0, dur: 3600 }, { h: 15, m: 30, dur: 5400 }] }, // S14: 2.5h → 62%
+    { monday: '2026-07-06', sessions: [{ h: 8, m: 0, dur: 7200 }, { h: 20, m: 0, dur: 7200 }] },  // S15: 4h → 100%
+    { monday: '2026-07-13', sessions: [{ h: 10, m: 0, dur: 1800 }] },                              // S16: 0.5h → 12%
+    { monday: '2026-07-20', sessions: [{ h: 9, m: 0, dur: 5400 }, { h: 18, m: 0, dur: 5400 }, { h: 21, m: 0, dur: 3600 }] }, // S17: 4h → 100%
+    { monday: '2026-07-27', sessions: [{ h: 8, m: 30, dur: 9000 }, { h: 17, m: 0, dur: 5400 }] }, // S18: 4h → 100%
+    { monday: '2026-08-03', sessions: [{ h: 9, m: 0, dur: 3600 }, { h: 14, m: 0, dur: 3600 }] },  // S19: 2h → 50%
+    { monday: '2026-08-10', sessions: [{ h: 10, m: 0, dur: 7200 }, { h: 19, m: 0, dur: 7200 }] }, // S20: 4h → 100%
+  ];
+  fakeWeeks.forEach(wk => {
+    wk.sessions.forEach((s, i) => {
+      const start = new Date(wk.monday + 'T' + String(s.h).padStart(2,'0') + ':' + String(s.m).padStart(2,'0') + ':00');
+      db.sessions.push({
+        id: 'fake_' + wk.monday + '_' + i,
+        courseId: fakeCourseId,
+        startTime: start.toISOString(),
+        duration: s.dur
+      });
+    });
+  });
+  saveData(db);
+  localStorage.setItem('fakeDataInjected', '1');
+}
+
+function getWeeksInRange(courseId, fromDate, toDate) {
+  const weeks = [];
+  // Snap fromDate to its Monday
+  const start = new Date(fromDate);
+  const startDay = start.getDay() === 0 ? 6 : start.getDay() - 1;
+  start.setDate(start.getDate() - startDay);
+  start.setHours(0, 0, 0, 0);
+
+  const end = new Date(toDate);
+  end.setHours(23, 59, 59, 999);
+
+  let cursor = new Date(start);
+  let weekNum = 1;
+  while (cursor <= end) {
+    const wk = getWeekKey(cursor);
+    const secs = totalSecondsThisWeek(courseId, wk);
+    const pct = weekPct(courseId, wk);
+    const weekNo = getWeekNumber(cursor);
+    weeks.push({ weekKey: wk, secs, pct, label: 'S' + weekNo });
+    cursor.setDate(cursor.getDate() + 7);
+    weekNum++;
+  }
+  return weeks;
+}
+
+function getDefaultRange() {
+  const to = new Date();
+  const from = new Date(to);
+  from.setDate(from.getDate() - 7 * 7); // 8 weeks back
+  return { from, to };
+}
+
+function renderStats() {
+  injectFakeData();
+  const chips = document.getElementById('stats-chips');
+  chips.innerHTML = '';
+
+  if (db.courses.length === 0) {
+    document.getElementById('stats-grid').innerHTML = '<div class="empty" style="grid-column:1/-1;"><div class="icon">&#128202;</div><p>Agrega cursos para ver estadísticas.</p></div>';
+    renderChart([]);
+    return;
+  }
+
+  if (!statsActiveCourse || !db.courses.find(c => c.id === statsActiveCourse)) {
+    statsActiveCourse = db.courses[0].id;
+  }
+
+  db.courses.forEach(c => {
+    const chip = document.createElement('button');
+    chip.className = 'course-chip' + (c.id === statsActiveCourse ? ' active' : '');
+    chip.textContent = c.name;
+    chip.onclick = () => { statsActiveCourse = c.id; renderStats(); };
+    chips.appendChild(chip);
+  });
+
+  const { from, to } = statsDateFrom
+    ? { from: statsDateFrom, to: statsDateTo }
+    : getDefaultRange();
+
+  const course = db.courses.find(c => c.id === statsActiveCourse);
+  const weekData = getWeeksInRange(statsActiveCourse, from, to);
+
+  renderChart(weekData);
+  renderStatsGrid(course, weekData);
+}
+
+// ── Date range modal ──
+function openDateRange() {
+  const { from, to } = statsDateFrom
+    ? { from: statsDateFrom, to: statsDateTo }
+    : getDefaultRange();
+  document.getElementById('input-date-from').value = from.toISOString().slice(0, 10);
+  document.getElementById('input-date-to').value = to.toISOString().slice(0, 10);
+  openModal('modal-date-range');
+}
+
+function setQuickRange(weeks) {
+  const to = new Date();
+  const from = new Date(to);
+  from.setDate(from.getDate() - 7 * (weeks - 1));
+  document.getElementById('input-date-from').value = from.toISOString().slice(0, 10);
+  document.getElementById('input-date-to').value = to.toISOString().slice(0, 10);
+}
+
+function applyDateRange() {
+  const fromVal = document.getElementById('input-date-from').value;
+  const toVal = document.getElementById('input-date-to').value;
+  if (!fromVal || !toVal) { showToast('Selecciona ambas fechas'); return; }
+  statsDateFrom = new Date(fromVal + 'T00:00:00');
+  statsDateTo = new Date(toVal + 'T23:59:59');
+  if (statsDateFrom > statsDateTo) { showToast('La fecha inicio debe ser antes'); return; }
+
+  // Update label
+  const fmt = d => d.toLocaleDateString('es', { day: 'numeric', month: 'short' });
+  document.getElementById('date-range-label').textContent = fmt(statsDateFrom) + ' – ' + fmt(statsDateTo);
+
+  closeModal('modal-date-range');
+  renderStats();
+}
+
+function renderChart(weekData) {
+  const canvas = document.getElementById('chart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 200 * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = '200px';
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = 200;
+  const padL = 36, padR = 12, padT = 16, padB = 32;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid lines at 0, 50, 100%
+  [0, 50, 100].forEach(v => {
+    const y = padT + chartH - (v / 100) * chartH;
+    ctx.strokeStyle = v === 100 ? 'rgba(108,143,255,0.15)' : 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = v === 100 ? 1.5 : 1;
+    ctx.setLineDash(v === 100 ? [4, 4] : []);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + chartW, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.font = '10px DM Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(v + '%', padL - 5, y + 3);
+  });
+
+  if (!weekData || weekData.length === 0) return;
+
+  // Decide how many labels to show (avoid crowding)
+  const maxLabels = Math.floor(chartW / 30);
+  const labelStep = Math.max(1, Math.ceil(weekData.length / maxLabels));
+
+  const xOf = (i) => weekData.length === 1
+    ? padL + chartW / 2
+    : padL + (i / (weekData.length - 1)) * chartW;
+
+  const yOf = (pct) => padT + chartH - Math.min(pct, 120) / 120 * chartH;
+
+  const points = weekData.map((w, i) => ({
+    x: xOf(i), y: yOf(w.pct),
+    pct: w.pct, label: w.label, secs: w.secs
+  }));
+
+  // Area fill
+  if (points.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, padT + chartH);
+    points.forEach(p => ctx.lineTo(p.x, p.y));
+    ctx.lineTo(points[points.length - 1].x, padT + chartH);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, padT, 0, padT + chartH);
+    grad.addColorStop(0, 'rgba(108,143,255,0.12)');
+    grad.addColorStop(1, 'rgba(108,143,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  // Line
+  if (points.length > 1) {
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(108,143,255,0.6)';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.stroke();
+  }
+
+  // Points + labels
+  points.forEach((p, i) => {
+    const color = p.secs === 0 ? '#374151'
+      : p.pct >= 100 ? '#4ade80'
+      : p.pct >= 50  ? '#facc15'
+      : '#f87171';
+
+    // Glow for active weeks
+    if (p.secs > 0) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = color.replace(')', ', 0.15)').replace('rgb', 'rgba');
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#0f1117';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // X-axis label (show every N-th to avoid crowding)
+    if (i % labelStep === 0 || i === points.length - 1) {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.font = '10px DM Sans, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.label, p.x, H - 8);
+    }
+  });
+}
+
+function renderStatsGrid(course, weekData) {
+  const grid = document.getElementById('stats-grid');
+  const thisWeek = weekData[weekData.length - 1];
+  const totalSecs = db.sessions.filter(s => s.courseId === course.id).reduce((a, s) => a + s.duration, 0);
+  const weeksMet = weekData.filter(w => w.pct >= 100).length;
+  const rangeTotal = weekData.reduce((a, w) => a + w.secs, 0);
+  const pct = thisWeek.pct;
+  const color = thisWeek.secs > 0 ? pctColor(pct) : '';
+
+  grid.innerHTML = `
+    <div class="stat-cell">
+      <div class="label">Semana actual</div>
+      <div class="value ${color}">${thisWeek.secs > 0 ? pct + '%' : '—'}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px;">${fmtHours(thisWeek.secs)}</div>
+    </div>
+    <div class="stat-cell">
+      <div class="label">En el rango</div>
+      <div class="value" style="color:var(--accent);">${fmtHours(rangeTotal)}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px;">${weekData.length} semanas</div>
+    </div>
+    <div class="stat-cell">
+      <div class="label">Semanas cumplidas</div>
+      <div class="value green">${weeksMet}/${weekData.length}</div>
+    </div>
+    <div class="stat-cell">
+      <div class="label">Total histórico</div>
+      <div class="value">${fmtHours(totalSecs)}</div>
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════
+
+// Week 14 anchor: Monday 29/6/2026
+const WEEK14_MONDAY = new Date('2026-06-29T00:00:00');
+
+function getWeekNumber(date) {
+  // Get the Monday of the week containing 'date'
+  const d = new Date(date);
+  const day = d.getDay() === 0 ? 6 : d.getDay() - 1; // Mon=0
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - day);
+  // Diff in weeks from WEEK14_MONDAY
+  const diffMs = d.getTime() - WEEK14_MONDAY.getTime();
+  const diffWeeks = Math.round(diffMs / (7 * 24 * 3600 * 1000));
+  return 14 + diffWeeks;
+}
+
+function fmtDateShort(date) {
+  const d = new Date(date);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function fmtTimeOfDay(date) {
+  const d = new Date(date);
+  return d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function fmtDuration(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function exportData() {
+  // Filter sessions from week 14 onwards, exclude fake data
+  const validSessions = db.sessions
+    .filter(s => new Date(s.startTime) >= WEEK14_MONDAY && !s.id.startsWith('fake_'))
+    .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+
+  if (validSessions.length === 0) {
+    showToast('No hay sesiones desde semana 14');
+    return;
+  }
+
+  const courseMap = {};
+  db.courses.forEach(c => { courseMap[c.id] = c.name; });
+
+  // CSV format identical to import format
+  const lines = ['Semana,Curso,Fecha,HoraInicio,Duracion'];
+
+  validSessions.forEach(s => {
+    const weekNum = getWeekNumber(new Date(s.startTime));
+    const curso = courseMap[s.courseId] || s.courseId;
+    const fecha = fmtDateShort(s.startTime);
+    const horaInicio = fmtTimeOfDay(s.startTime);
+    const duracion = fmtDuration(s.duration);
+    lines.push(`${weekNum},${curso},${fecha},${horaInicio},${duracion}`);
+  });
+
+  const text = lines.join('\n');
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('Copiado. Pega en Excel o Sheets');
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast('Copiado. Pega en Excel o Sheets');
+  });
+}
+
+// ══════════════════════════════════════
+// SETTINGS
+// ══════════════════════════════════════
+function renderSettings() {
+  const el = document.getElementById('settings-courses');
+  if (db.courses.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px 0;">No hay cursos aún.</div>';
+    return;
+  }
+  el.innerHTML = db.courses.map(c => {
+    const maxSecs = c.maxSessionSeconds || 4 * 3600;
+    return `
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">${c.name}</div>
+        <div class="setting-sub">Meta: ${fmtHours(c.goalSeconds || 0)}/sem · Máx: ${fmtHours(maxSecs)}/ses</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="openEditGoal('${c.id}')">Editar</button>
+        <button class="btn btn-danger btn-sm" onclick="openDeleteModal('${c.id}')">Eliminar</button>
+      </div>
+    </div>
+  `;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+// COURSE CRUD
+// ══════════════════════════════════════
+function openAddCourse() {
+  document.getElementById('input-course-name').value = '';
+  document.getElementById('input-goal').value = '';
+  openModal('modal-add');
+  setTimeout(() => document.getElementById('input-course-name').focus(), 300);
+}
+
+function saveCourse() {
+  const name = document.getElementById('input-course-name').value.trim();
+  const goalHrs = parseFloat(document.getElementById('input-goal').value);
+  const maxHrs = parseFloat(document.getElementById('input-max-session').value);
+  if (!name) { showToast('Escribe un nombre'); return; }
+  if (!goalHrs || goalHrs <= 0) { showToast('Ingresa una meta semanal válida'); return; }
+  if (!maxHrs || maxHrs <= 0) { showToast('Ingresa un máximo por sesión válido'); return; }
+
+  db.courses.push({
+    id: Date.now().toString(),
+    name,
+    goalSeconds: Math.round(goalHrs * 3600),
+    maxSessionSeconds: Math.round(maxHrs * 3600)
+  });
+  saveData(db);
+  closeModal('modal-add');
+  renderHome();
+  showToast('Curso agregado');
+}
+
+let editingCourseId = null;
+function openEditGoal(courseId) {
+  editingCourseId = courseId;
+  const c = db.courses.find(c => c.id === courseId);
+  document.getElementById('edit-goal-title').textContent = c.name;
+  document.getElementById('input-new-goal').value = (c.goalSeconds / 3600).toFixed(1);
+  const maxSecs = c.maxSessionSeconds || 4 * 3600;
+  document.getElementById('input-new-max-session').value = (maxSecs / 3600).toFixed(1);
+  openModal('modal-edit-goal');
+}
+
+function saveGoal() {
+  const goalHrs = parseFloat(document.getElementById('input-new-goal').value);
+  const maxHrs = parseFloat(document.getElementById('input-new-max-session').value);
+  if (!goalHrs || goalHrs <= 0) { showToast('Ingresa una meta semanal válida'); return; }
+  if (!maxHrs || maxHrs <= 0) { showToast('Ingresa un máximo por sesión válido'); return; }
+  const c = db.courses.find(c => c.id === editingCourseId);
+  c.goalSeconds = Math.round(goalHrs * 3600);
+  c.maxSessionSeconds = Math.round(maxHrs * 3600);
+  saveData(db);
+  closeModal('modal-edit-goal');
+  renderSettings();
+  renderHome();
+  showToast('Curso actualizado');
+}
+
+let deletingCourseId = null;
+function openDeleteModal(courseId) {
+  deletingCourseId = courseId;
+  const c = db.courses.find(c => c.id === courseId);
+  document.getElementById('delete-course-name').textContent = c.name;
+  openModal('modal-delete');
+}
+
+function deleteCourse() {
+  db.courses = db.courses.filter(c => c.id !== deletingCourseId);
+  db.sessions = db.sessions.filter(s => s.courseId !== deletingCourseId);
+  saveData(db);
+  closeModal('modal-delete');
+  renderSettings();
+  renderHome();
+  showToast('Curso eliminado');
+}
+
+function clearAllData() {
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem('fakeDataInjected');
+  db = { courses: [], sessions: [] };
+  closeModal('modal-confirm-clear');
+  renderHome();
+  renderSettings();
+  showToast('Datos eliminados');
+}
+
+// ── CSV IMPORT ──
+function parseDuration(str) {
+  // Accepts HH:MM:SS or MM:SS
+  const parts = str.trim().split(':').map(Number);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 3600 + parts[1] * 60;
+  return 0;
+}
+
+function parseDate(dateStr, timeStr) {
+  // dateStr: DD/MM/YYYY, timeStr: HH:MM or HH:MM:SS
+  const [dd, mm, yyyy] = dateStr.trim().split('/').map(Number);
+  const [hh, min] = timeStr.trim().split(':').map(Number);
+  return new Date(yyyy, mm - 1, dd, hh, min || 0, 0);
+}
+
+function importCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = ''; // reset so same file can be loaded again
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const text = e.target.result;
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+
+    if (lines.length < 2) {
+      showImportResult('El archivo esta vacio o no tiene datos.', 0, 0);
+      return;
+    }
+
+    // Detect separator (comma or tab)
+    const sep = lines[0].includes('\t') ? '\t' : ',';
+    const header = lines[0].split(sep).map(h => h.trim().toLowerCase());
+
+    // Find column indices (flexible header matching)
+    const iSemana  = header.findIndex(h => h.includes('semana'));
+    const iCurso   = header.findIndex(h => h.includes('curso'));
+    const iFecha   = header.findIndex(h => h.includes('fecha'));
+    const iHora    = header.findIndex(h => h.includes('hora') || h.includes('inicio'));
+    const iDur     = header.findIndex(h => h.includes('dur') || h.includes('tiempo') || h.includes('estudio'));
+
+    if ([iCurso, iFecha, iHora, iDur].some(i => i === -1)) {
+      showImportResult('Encabezados no reconocidos. Asegurate de usar el formato exportado por la app.', 0, 0);
+      return;
+    }
+
+    let added = 0, skipped = 0, newCourses = 0;
+
+    lines.slice(1).forEach((line, idx) => {
+      if (!line.trim()) return;
+      const cols = line.split(sep);
+      if (cols.length < 4) { skipped++; return; }
+
+      const cursoName = cols[iCurso]?.trim();
+      const fechaStr  = cols[iFecha]?.trim();
+      const horaStr   = cols[iHora]?.trim();
+      const durStr    = cols[iDur]?.trim();
+
+      if (!cursoName || !fechaStr || !horaStr || !durStr) { skipped++; return; }
+
+      // Find or create course
+      let course = db.courses.find(c => c.name.toLowerCase() === cursoName.toLowerCase());
+      if (!course) {
+        course = { id: Date.now().toString() + '_' + idx, name: cursoName, goalSeconds: 4 * 3600 };
+        db.courses.push(course);
+        newCourses++;
+      }
+
+      const startDate = parseDate(fechaStr, horaStr);
+      if (isNaN(startDate.getTime())) { skipped++; return; }
+
+      const duration = parseDuration(durStr);
+      if (duration <= 0) { skipped++; return; }
+
+      // Avoid duplicates (same course + startTime)
+      const startISO = startDate.toISOString();
+      const exists = db.sessions.some(s => s.courseId === course.id && s.startTime === startISO);
+      if (exists) { skipped++; return; }
+
+      db.sessions.push({
+        id: 'imp_' + Date.now() + '_' + idx,
+        courseId: course.id,
+        startTime: startISO,
+        duration
+      });
+      added++;
+    });
+
+    saveData(db);
+    renderHome();
+    renderSettings();
+    showImportResult(null, added, skipped, newCourses);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function showImportResult(error, added, skipped, newCourses) {
+  const body = document.getElementById('import-result-body');
+  if (error) {
+    body.innerHTML = `<span style="color:var(--red);">${error}</span>`;
+  } else {
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>Sesiones importadas</span>
+          <span style="font-family:var(--mono);color:var(--green);">${added}</span>
+        </div>
+        ${newCourses > 0 ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>Cursos nuevos creados</span>
+          <span style="font-family:var(--mono);color:var(--accent);">${newCourses}</span>
+        </div>` : ''}
+        <div style="display:flex;justify-content:space-between;padding:8px 0;">
+          <span>Filas omitidas</span>
+          <span style="font-family:var(--mono);color:var(--muted);">${skipped}</span>
+        </div>
+      </div>
+    `;
+  }
+  openModal('modal-import-result');
+}
+
+// ══════════════════════════════════════
+// MODALS & TOAST
+// ══════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Orphan handlers ──
+function saveOrphan() {
+  const { orphan, elapsedSecs, maxSecs } = window._orphan || {};
+  if (!orphan) { closeModal('modal-orphan'); return; }
+  const duration = Math.min(elapsedSecs, maxSecs);
+  if (duration >= 10) {
+    db.sessions.push({
+      id: Date.now().toString(),
+      courseId: orphan.courseId,
+      startTime: orphan.startTime,
+      duration
+    });
+    saveData(db);
+    showToast('Sesión guardada: ' + fmtHours(duration));
+  }
+  localStorage.removeItem('activeSession');
+  closeModal('modal-orphan');
+  renderHome();
+}
+
+function discardOrphan() {
+  localStorage.removeItem('activeSession');
+  closeModal('modal-orphan');
+  showToast('Sesión descartada');
+}
+
+// ══════════════════════════════════════
+// INIT
+// ══════════════════════════════════════
+document.getElementById('home-date').textContent = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+
+// Check for orphaned session from previous visit
+(function checkOrphan() {
+  const saved = localStorage.getItem('activeSession');
+  if (!saved) return;
+  try {
+    const orphan = JSON.parse(saved);
+    const start = new Date(orphan.startTime);
+    const elapsedMs = Date.now() - start.getTime();
+    const elapsedSecs = Math.floor(elapsedMs / 1000);
+    const orphanCourse = db.courses.find(c => c.id === orphan.courseId);
+    const maxSecs = orphanCourse?.maxSessionSeconds || 4 * 3600;
+    const course = db.courses.find(c => c.id === orphan.courseId);
+    if (!course) { localStorage.removeItem('activeSession'); return; }
+
+    // Show orphan modal
+    document.getElementById('orphan-course-name').textContent = course.name;
+    document.getElementById('orphan-elapsed').textContent = fmtTime(Math.min(elapsedSecs, maxSecs));
+    document.getElementById('orphan-start-time').textContent = start.toLocaleString('es', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+    // Store for save action
+    window._orphan = { orphan, elapsedSecs, maxSecs };
+    openModal('modal-orphan');
+  } catch(e) { localStorage.removeItem('activeSession'); }
+})();
+
+renderHome();
+</script>
+</body>
+</html>
