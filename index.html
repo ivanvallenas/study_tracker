@@ -348,6 +348,10 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.3); }
+    }
     /* ── EMPTY STATE ── */
     .empty {
       text-align: center;
@@ -665,9 +669,12 @@
       <div style="font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Tiempo transcurrido (máx)</div>
       <div id="orphan-elapsed" style="font-family:var(--mono);font-size:28px;color:var(--yellow);"></div>
     </div>
-    <div class="modal-actions">
-      <button class="btn btn-danger" onclick="discardOrphan()">Descartar</button>
-      <button class="btn btn-primary" onclick="saveOrphan()">Guardar sesión</button>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:20px;">
+      <button class="btn btn-primary btn-full" onclick="resumeOrphan()">▶ Reanudar sesión</button>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-ghost" style="flex:1;" onclick="saveOrphan()">Guardar y parar</button>
+        <button class="btn btn-danger" style="flex:1;" onclick="discardOrphan()">Descartar</button>
+      </div>
     </div>
   </div>
 </div>
@@ -754,9 +761,6 @@ function showScreen(name) {
 }
 
 function goHome() {
-  if (timerRunning) {
-    // keep timer, just navigate
-  }
   showScreen('home');
 }
 
@@ -799,13 +803,19 @@ function renderHome() {
     const pct = weekPct(c.id, weekKey);
     const color = secs > 0 ? pctColor(pct) : 'none';
     const goalHrs = fmtHours(c.goalSeconds || 0);
+    const active = isRunning(c.id);
+    const timerState = timers[c.id];
+    const activeSecs = (active || timerState?.paused) ? computeElapsed(c.id) : null;
 
     const row = document.createElement('div');
     row.className = 'course-row';
     row.innerHTML = `
       <div class="course-row-left">
-        <div class="course-row-name">${c.name}</div>
-        <div class="course-row-meta">Meta: ${goalHrs}/sem · Esta semana: ${fmtHours(secs)}</div>
+        <div class="course-row-name" style="display:flex;align-items:center;gap:7px;">
+          ${active ? '<span style="width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;animation:pulse-dot 1.5s infinite;display:inline-block;"></span>' : ''}
+          ${c.name}
+        </div>
+        <div class="course-row-meta">Meta: ${goalHrs}/sem · Esta semana: ${fmtHours(secs)}${activeSecs !== null ? ' · <span style="color:var(--green);">⏱ ' + fmtTime(activeSecs) + '</span>' : ''}</div>
       </div>
       <div class="course-row-right">
         <div class="week-badge ${color}">${secs > 0 ? pct + '%' : '—'}</div>
@@ -818,186 +828,303 @@ function renderHome() {
 }
 
 // ══════════════════════════════════════
-// SESSION
+// SESSION  — one independent timer per course
 // ══════════════════════════════════════
-let activeSession = null;
-let timerInterval = null;
-let timerSeconds = 0;
-let timerRunning = false;
-let timerPaused = false;
+
+// timers map: courseId → { session, interval, paused, pausedAt }
+// session: { courseId, startTime, wallStart, baseSeconds, resumedFromId }
+const timers = {};
 let currentCourseId = null;
+
+// ── Elapsed for a specific course ──
+function computeElapsed(courseId) {
+  const t = timers[courseId];
+  if (!t || !t.session) return 0;
+  const base = t.session.baseSeconds || 0;
+  if (t.paused && t.pausedAt) {
+    return base + Math.floor((t.pausedAt - new Date(t.session.wallStart).getTime()) / 1000);
+  }
+  return base + Math.floor((Date.now() - new Date(t.session.wallStart).getTime()) / 1000);
+}
+
+function isRunning(courseId) {
+  return !!(timers[courseId] && timers[courseId].interval);
+}
 
 function openSession(courseId) {
   currentCourseId = courseId;
   const c = db.courses.find(c => c.id === courseId);
   document.getElementById('session-course-name').textContent = c.name;
   const maxS = c.maxSessionSeconds || 4 * 3600;
-  document.getElementById('session-meta').textContent = `Meta semanal: ${fmtHours(c.goalSeconds || 0)} · Máx sesión: ${fmtHours(maxS)}`;
+  document.getElementById('session-meta').textContent =
+    `Meta semanal: ${fmtHours(c.goalSeconds || 0)} · Máx sesión: ${fmtHours(maxS)}`;
   renderSessionHistory(courseId);
-
-  if (activeSession && activeSession.courseId === courseId) {
-    // already running this course
-    document.getElementById('btn-start').style.display = 'none';
-    document.getElementById('btn-pause').style.display = '';
-  } else {
-    document.getElementById('btn-start').style.display = '';
-    document.getElementById('btn-pause').style.display = 'none';
-    if (activeSession?.courseId !== courseId) {
-      timerSeconds = 0;
-      updateTimerDisplay();
-      document.getElementById('timer-label').textContent = 'Listo para estudiar';
-      document.getElementById('btn-start').textContent = 'Iniciar sesión';
-    }
-  }
-
+  syncTimerUI(courseId);
   showScreen('session');
   document.getElementById('nav-home').classList.add('active');
 }
 
-function startSession() {
-  if (timerRunning) return;
-  const now = new Date();
-  activeSession = { courseId: currentCourseId, startTime: now.toISOString() };
-  timerSeconds = 0;
-  timerRunning = true;
-  timerPaused = false;
+// ── Sync UI to the current state of courseId's timer ──
+function syncTimerUI(courseId) {
+  const t = timers[courseId];
+  const running = isRunning(courseId);
+  const paused = t?.paused || false;
+  const secs = running || paused ? computeElapsed(courseId) : 0;
+  const maxSecs = getMaxSessionSeconds(courseId);
 
-  // Persist active session so we can detect orphans on next open
-  localStorage.setItem('activeSession', JSON.stringify(activeSession));
+  document.getElementById('timer-digits').textContent = fmtTime(secs);
+  updateTimerColor(courseId);
 
-  document.getElementById('btn-start').style.display = 'none';
-  document.getElementById('btn-pause').style.display = '';
-  document.getElementById('btn-pause').textContent = 'Pausar';
-  document.getElementById('timer-label').textContent = 'Sesión activa · ' + now.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
-
-  const maxSecs = getMaxSessionSeconds();
-
-  timerInterval = setInterval(() => {
-    if (!timerPaused) {
-      timerSeconds++;
-      updateTimerDisplay();
-      updateTimerColor(maxSecs);
-      // Alarm at max
-      if (timerSeconds === maxSecs) {
-        triggerAlarm();
-      }
-    }
-  }, 1000);
-
-  // Show finish button
-  document.getElementById('btn-start').textContent = '✓ Finalizar sesión';
-  document.getElementById('btn-start').className = 'btn btn-primary btn-full';
-  document.getElementById('btn-start').style.display = '';
-  document.getElementById('btn-start').onclick = finishSession;
-}
-
-function getMaxSessionSeconds() {
-  const c = db.courses.find(c => c.id === currentCourseId);
-  return c?.maxSessionSeconds || 4 * 3600;
-}
-
-function updateTimerColor(maxSecs) {
-  const el = document.getElementById('timer-digits');
-  const remaining = maxSecs - timerSeconds;
-  if (remaining <= 300 && remaining > 0) {       // last 5 min: yellow warning
-    el.style.color = 'var(--yellow)';
-  } else if (timerSeconds >= maxSecs) {          // over limit: red
-    el.style.color = 'var(--red)';
+  if (running || paused) {
+    const startHHMM = new Date(t.session.startTime).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('timer-label').textContent =
+      paused ? 'En pausa' : 'Sesión activa · inicio ' + startHHMM;
+    document.getElementById('btn-pause').style.display = '';
+    document.getElementById('btn-pause').textContent = paused ? 'Reanudar' : 'Pausar';
+    document.getElementById('btn-start').textContent = '✓ Finalizar sesión';
+    document.getElementById('btn-start').className = 'btn btn-primary btn-full';
+    document.getElementById('btn-start').style.display = '';
+    document.getElementById('btn-start').onclick = finishSession;
   } else {
-    el.style.color = 'var(--text)';
+    document.getElementById('timer-digits').style.color = '';
+    document.getElementById('timer-label').textContent = 'Listo para estudiar';
+    document.getElementById('btn-start').textContent = 'Iniciar sesión';
+    document.getElementById('btn-start').onclick = startSession;
+    document.getElementById('btn-start').style.display = '';
+    document.getElementById('btn-pause').style.display = 'none';
   }
 }
 
-let alarmAudio = null;
-function triggerAlarm() {
-  // Vibrate
-  if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 800]);
+// ── Start a brand-new session ──
+function startSession() {
+  if (isRunning(currentCourseId)) return;
+  _launchTimer(currentCourseId, {
+    courseId: currentCourseId,
+    startTime: new Date().toISOString(),
+    wallStart: new Date().toISOString(),
+    baseSeconds: 0,
+    resumedFromId: null
+  });
+}
 
-  // Web Audio beep
+// ── Resume an existing saved session ──
+function resumeSession(sessionId) {
+  const s = db.sessions.find(s => s.id === sessionId);
+  if (!s) return;
+  const cid = s.courseId;
+  if (isRunning(cid)) {
+    showToast('Ya hay una sesión activa para este curso');
+    return;
+  }
+  db.sessions = db.sessions.filter(x => x.id !== sessionId);
+  saveData(db);
+  _launchTimer(cid, {
+    courseId: cid,
+    startTime: s.startTime,
+    wallStart: new Date().toISOString(),
+    baseSeconds: s.duration,
+    resumedFromId: sessionId
+  });
+  renderSessionHistory(currentCourseId);
+}
+
+function _launchTimer(courseId, session) {
+  // Clear any leftover interval for this course
+  if (timers[courseId]?.interval) clearInterval(timers[courseId].interval);
+
+  const maxSecs = getMaxSessionSeconds(courseId);
+  let alarmFired = (session.baseSeconds || 0) >= maxSecs;
+
+  const tick = () => {
+    const elapsed = computeElapsed(courseId);
+    // Update UI only if this course is currently visible
+    if (currentCourseId === courseId) {
+      document.getElementById('timer-digits').textContent = fmtTime(elapsed);
+      updateTimerColor(courseId);
+    }
+    // Persist wallStart periodically
+    persistActiveTimers();
+    if (!alarmFired && elapsed >= maxSecs) {
+      alarmFired = true;
+      triggerAlarm(courseId);
+    }
+  };
+
+  timers[courseId] = {
+    session,
+    interval: setInterval(tick, 1000),
+    paused: false,
+    pausedAt: null
+  };
+
+  persistActiveTimers();
+
+  // Update UI immediately if this is the visible course
+  if (currentCourseId === courseId) syncTimerUI(courseId);
+}
+
+function getMaxSessionSeconds(courseId) {
+  const cid = courseId || currentCourseId;
+  const c = db.courses.find(c => c.id === cid);
+  return c?.maxSessionSeconds || 4 * 3600;
+}
+
+function updateTimerColor(courseId) {
+  if (currentCourseId !== courseId) return;
+  const el = document.getElementById('timer-digits');
+  const secs = computeElapsed(courseId);
+  const maxSecs = getMaxSessionSeconds(courseId);
+  const remaining = maxSecs - secs;
+  if (remaining <= 300 && remaining > 0) el.style.color = 'var(--yellow)';
+  else if (secs >= maxSecs) el.style.color = 'var(--red)';
+  else el.style.color = 'var(--text)';
+}
+
+function triggerAlarm(courseId) {
+  if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 800]);
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const beep = (freq, start, dur) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
+      const o = ctx.createOscillator(), g = ctx.createGain();
       o.connect(g); g.connect(ctx.destination);
-      o.frequency.value = freq;
-      o.type = 'sine';
+      o.frequency.value = freq; o.type = 'sine';
       g.gain.setValueAtTime(0.4, ctx.currentTime + start);
       g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
-      o.start(ctx.currentTime + start);
-      o.stop(ctx.currentTime + start + dur + 0.05);
+      o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
     };
-    beep(880, 0,   0.3);
-    beep(660, 0.4, 0.3);
-    beep(880, 0.8, 0.5);
+    beep(880, 0, 0.3); beep(660, 0.4, 0.3); beep(880, 0.8, 0.5);
   } catch(e) {}
-
-  // Show alarm modal
-  const course = db.courses.find(c => c.id === currentCourseId);
-  const maxSecs2 = getMaxSessionSeconds();
-  const maxHrs = (maxSecs2 / 3600);
-  const maxHrsStr = maxHrs % 1 === 0 ? maxHrs + 'h' : maxHrs + 'h';
+  const course = db.courses.find(c => c.id === courseId);
+  const maxSecs = getMaxSessionSeconds(courseId);
+  const maxHrs = maxSecs / 3600;
   document.getElementById('alarm-course-name').textContent = course?.name || '';
-  document.getElementById('alarm-max-hrs').textContent = maxHrsStr;
+  document.getElementById('alarm-max-hrs').textContent = maxHrs + 'h';
+  // Store which course triggered alarm so finishSession knows
+  document.getElementById('modal-alarm').dataset.courseId = courseId;
   openModal('modal-alarm');
 }
 
 function togglePause() {
-  if (!timerRunning) return;
-  timerPaused = !timerPaused;
-  document.getElementById('btn-pause').textContent = timerPaused ? 'Reanudar' : 'Pausar';
-  document.getElementById('timer-label').textContent = timerPaused ? 'En pausa' : 'Sesión activa';
+  const courseId = currentCourseId;
+  const t = timers[courseId];
+  // Allow toggle when running (interval set) OR when paused (interval null but paused=true)
+  if (!t || (!t.interval && !t.paused)) return;
+
+  if (!t.paused) {
+    // Pause: stop interval, record when we paused
+    t.pausedAt = Date.now();
+    t.paused = true;
+    clearInterval(t.interval);
+    t.interval = null;
+  } else {
+    // Resume: shift wallStart forward by paused duration
+    const pausedMs = Date.now() - t.pausedAt;
+    const ws = new Date(t.session.wallStart).getTime() + pausedMs;
+    t.session.wallStart = new Date(ws).toISOString();
+    t.pausedAt = null;
+    t.paused = false;
+
+    const maxSecs = getMaxSessionSeconds(courseId);
+    let alarmFired = computeElapsed(courseId) >= maxSecs;
+    t.interval = setInterval(() => {
+      const elapsed = computeElapsed(courseId);
+      if (currentCourseId === courseId) {
+        document.getElementById('timer-digits').textContent = fmtTime(elapsed);
+        updateTimerColor(courseId);
+      }
+      persistActiveTimers();
+      if (!alarmFired && elapsed >= maxSecs) { alarmFired = true; triggerAlarm(courseId); }
+    }, 1000);
+  }
+
+  persistActiveTimers();
+  syncTimerUI(courseId);
 }
 
 function finishSession() {
-  if (!timerRunning) return;
-  clearInterval(timerInterval);
-  timerRunning = false;
-  localStorage.removeItem('activeSession');
+  // Determine which course to finish — alarm modal may override
+  const alarmModal = document.getElementById('modal-alarm');
+  const courseId = alarmModal.style.display !== 'none' && alarmModal.dataset.courseId
+    ? alarmModal.dataset.courseId
+    : currentCourseId;
+
+  const t = timers[courseId];
+  if (!t) return;
+
+  if (t.interval) clearInterval(t.interval);
+  const elapsed = computeElapsed(courseId);
+  const session = t.session;
+  delete timers[courseId];
+  persistActiveTimers();
   closeModal('modal-alarm');
 
-  if (timerSeconds < 10) {
+  if (elapsed < 10) {
     showToast('Sesión muy corta, no guardada');
-    resetSession();
+    if (currentCourseId === courseId) syncTimerUI(courseId);
     return;
   }
 
-  // Cap at max if over limit
-  const maxSecs = getMaxSessionSeconds();
-  const duration = Math.min(timerSeconds, maxSecs);
-
-  const session = {
-    id: Date.now().toString(),
-    courseId: activeSession.courseId,
-    startTime: activeSession.startTime,
+  const maxSecs = getMaxSessionSeconds(courseId);
+  const duration = Math.min(elapsed, maxSecs);
+  const record = {
+    id: session.resumedFromId || Date.now().toString(),
+    courseId: session.courseId,
+    startTime: session.startTime,
     duration
   };
-  db.sessions.push(session);
+  db.sessions = db.sessions.filter(s => s.id !== record.id);
+  db.sessions.push(record);
   saveData(db);
-  activeSession = null;
 
-  showToast('¡Sesión guardada! +' + fmtHours(duration));
-  resetSession();
+  showToast('¡Sesión guardada! ' + fmtHours(duration) + ' total');
+  if (currentCourseId === courseId) syncTimerUI(courseId);
   renderSessionHistory(currentCourseId);
   renderHome();
 }
 
-function resetSession() {
-  timerSeconds = 0;
-  timerPaused = false;
-  activeSession = null;
-  localStorage.removeItem('activeSession');
-  updateTimerDisplay();
-  document.getElementById('timer-digits').style.color = '';
-  document.getElementById('timer-label').textContent = 'Listo para estudiar';
-  document.getElementById('btn-start').textContent = 'Iniciar sesión';
-  document.getElementById('btn-start').onclick = startSession;
-  document.getElementById('btn-start').style.display = '';
-  document.getElementById('btn-pause').style.display = 'none';
+// ── Persist all active timers to localStorage ──
+function persistActiveTimers() {
+  const toSave = {};
+  Object.keys(timers).forEach(cid => {
+    const t = timers[cid];
+    if (t) toSave[cid] = { session: t.session, paused: t.paused, pausedAt: t.pausedAt };
+  });
+  if (Object.keys(toSave).length > 0) {
+    localStorage.setItem('activeTimers', JSON.stringify(toSave));
+  } else {
+    localStorage.removeItem('activeTimers');
+  }
+  // Keep legacy key for orphan detection compat
+  const firstCid = Object.keys(toSave)[0];
+  if (firstCid) localStorage.setItem('activeSession', JSON.stringify(toSave[firstCid].session));
+  else localStorage.removeItem('activeSession');
+}
+
+// ── Restore timers from localStorage on page load ──
+function restoreTimers() {
+  const saved = localStorage.getItem('activeTimers');
+  if (!saved) return [];
+  const orphans = [];
+  try {
+    const data = JSON.parse(saved);
+    Object.keys(data).forEach(cid => {
+      const { session, paused, pausedAt } = data[cid];
+      const course = db.courses.find(c => c.id === cid);
+      if (!course) return;
+      const maxSecs = course.maxSessionSeconds || 4 * 3600;
+      const wallElapsed = paused && pausedAt
+        ? Math.floor((pausedAt - new Date(session.wallStart).getTime()) / 1000)
+        : Math.floor((Date.now() - new Date(session.wallStart).getTime()) / 1000);
+      const total = (session.baseSeconds || 0) + wallElapsed;
+      orphans.push({ courseId: cid, courseName: course.name, session, paused, pausedAt, total, maxSecs });
+    });
+  } catch(e) {}
+  return orphans;
 }
 
 function updateTimerDisplay() {
-  document.getElementById('timer-digits').textContent = fmtTime(timerSeconds);
+  const secs = isRunning(currentCourseId) ? computeElapsed(currentCourseId) : 0;
+  document.getElementById('timer-digits').textContent = fmtTime(secs);
 }
 
 function renderSessionHistory(courseId) {
@@ -1015,15 +1142,24 @@ function renderSessionHistory(courseId) {
     const date = new Date(s.startTime);
     const label = date.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
     const time = date.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const t = timers[s.courseId];
+    const isActive = t && (t.interval || t.paused) && t.session && t.session.resumedFromId === s.id;
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);${isActive?'background:rgba(108,143,255,0.05);border-radius:8px;padding:10px 8px;':''}" >
         <div style="flex:1;min-width:0;">
           <div style="font-size:14px;">${label} · ${time}</div>
           <div style="font-family:var(--mono);font-size:13px;color:var(--accent);margin-top:2px;">${fmtHours(s.duration)}</div>
         </div>
-        <button onclick="deleteSession('${s.id}')" style="background:none;border:none;cursor:pointer;padding:6px;color:var(--muted);flex-shrink:0;" title="Eliminar">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-        </button>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          ${isActive ? '<span style="font-size:11px;color:var(--accent);letter-spacing:.5px;">EN CURSO</span>' :
+            `<button onclick="resumeSession('${s.id}')" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;cursor:pointer;padding:5px 10px;color:var(--accent);font-size:12px;font-family:inherit;font-weight:600;" title="Reanudar">
+              ▶ Reanudar
+            </button>`
+          }
+          <button onclick="deleteSession('${s.id}')" style="background:none;border:none;cursor:pointer;padding:6px;color:var(--muted);" title="Eliminar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
+        </div>
       </div>
     `;
   }).join('');
@@ -1647,29 +1783,80 @@ function showToast(msg) {
 }
 
 // ── Orphan handlers ──
-function saveOrphan() {
-  const { orphan, elapsedSecs, maxSecs } = window._orphan || {};
-  if (!orphan) { closeModal('modal-orphan'); return; }
-  const duration = Math.min(elapsedSecs, maxSecs);
-  if (duration >= 10) {
-    db.sessions.push({
-      id: Date.now().toString(),
-      courseId: orphan.courseId,
-      startTime: orphan.startTime,
-      duration
-    });
-    saveData(db);
-    showToast('Sesión guardada: ' + fmtHours(duration));
+function _processNextOrphan() {
+  const orphans = window._orphans || [];
+  const idx = (window._orphanIdx || 0) + 1;
+  if (idx < orphans.length) {
+    window._orphanIdx = idx;
+    const next = orphans[idx];
+    document.getElementById('orphan-course-name').textContent = next.courseName;
+    document.getElementById('orphan-elapsed').textContent = fmtTime(Math.min(next.total, next.maxSecs));
+    document.getElementById('orphan-start-time').textContent =
+      new Date(next.session.startTime).toLocaleString('es', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+  } else {
+    localStorage.removeItem('activeTimers');
+    localStorage.removeItem('activeSession');
+    closeModal('modal-orphan');
+    renderHome();
   }
-  localStorage.removeItem('activeSession');
+}
+
+function resumeOrphan() {
+  const orphans = window._orphans || [];
+  const o = orphans[window._orphanIdx || 0];
+  if (!o) { closeModal('modal-orphan'); return; }
   closeModal('modal-orphan');
+  // Launch the timer for this course picking up where it left off (capped at max)
+  const resumedSecs = Math.min(o.total, o.maxSecs);
+  _launchTimer(o.courseId, {
+    courseId: o.courseId,
+    startTime: o.session.startTime,
+    wallStart: new Date().toISOString(),
+    baseSeconds: resumedSecs,
+    resumedFromId: o.session.resumedFromId || null
+  });
+  // If there are more orphans, show next one after a short delay
+  const remaining = (window._orphans || []).slice((window._orphanIdx || 0) + 1);
+  if (remaining.length > 0) {
+    setTimeout(() => {
+      window._orphanIdx = (window._orphanIdx || 0) + 1;
+      const next = remaining[0];
+      document.getElementById('orphan-course-name').textContent = next.courseName;
+      document.getElementById('orphan-elapsed').textContent = fmtTime(Math.min(next.total, next.maxSecs));
+      document.getElementById('orphan-start-time').textContent =
+        new Date(next.session.startTime).toLocaleString('es', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+      openModal('modal-orphan');
+    }, 500);
+  } else {
+    localStorage.removeItem('activeTimers');
+    localStorage.removeItem('activeSession');
+  }
+  showToast('Sesión reanudada');
   renderHome();
 }
 
+function saveOrphan() {
+  const orphans = window._orphans || [];
+  const o = orphans[window._orphanIdx || 0];
+  if (!o) { closeModal('modal-orphan'); return; }
+  const duration = Math.min(o.total, o.maxSecs);
+  if (duration >= 10) {
+    db.sessions = db.sessions.filter(s => s.id !== (o.session.resumedFromId || ''));
+    db.sessions.push({
+      id: o.session.resumedFromId || Date.now().toString(),
+      courseId: o.courseId,
+      startTime: o.session.startTime,
+      duration
+    });
+    saveData(db);
+    showToast('Guardado: ' + fmtHours(duration));
+  }
+  _processNextOrphan();
+}
+
 function discardOrphan() {
-  localStorage.removeItem('activeSession');
-  closeModal('modal-orphan');
   showToast('Sesión descartada');
+  _processNextOrphan();
 }
 
 // ══════════════════════════════════════
@@ -1677,31 +1864,27 @@ function discardOrphan() {
 // ══════════════════════════════════════
 document.getElementById('home-date').textContent = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
-// Check for orphaned session from previous visit
-(function checkOrphan() {
-  const saved = localStorage.getItem('activeSession');
-  if (!saved) return;
-  try {
-    const orphan = JSON.parse(saved);
-    const start = new Date(orphan.startTime);
-    const elapsedMs = Date.now() - start.getTime();
-    const elapsedSecs = Math.floor(elapsedMs / 1000);
-    const orphanCourse = db.courses.find(c => c.id === orphan.courseId);
-    const maxSecs = orphanCourse?.maxSessionSeconds || 4 * 3600;
-    const course = db.courses.find(c => c.id === orphan.courseId);
-    if (!course) { localStorage.removeItem('activeSession'); return; }
-
-    // Show orphan modal
-    document.getElementById('orphan-course-name').textContent = course.name;
-    document.getElementById('orphan-elapsed').textContent = fmtTime(Math.min(elapsedSecs, maxSecs));
-    document.getElementById('orphan-start-time').textContent = start.toLocaleString('es', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
-    // Store for save action
-    window._orphan = { orphan, elapsedSecs, maxSecs };
-    openModal('modal-orphan');
-  } catch(e) { localStorage.removeItem('activeSession'); }
+// Restore timers from previous visit
+(function checkOrphans() {
+  const orphans = restoreTimers();
+  if (orphans.length === 0) {
+    localStorage.removeItem('activeTimers');
+    localStorage.removeItem('activeSession');
+    return;
+  }
+  const first = orphans[0];
+  document.getElementById('orphan-course-name').textContent = first.courseName;
+  document.getElementById('orphan-elapsed').textContent = fmtTime(Math.min(first.total, first.maxSecs));
+  document.getElementById('orphan-start-time').textContent =
+    new Date(first.session.startTime).toLocaleString('es', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+  window._orphans = orphans;
+  window._orphanIdx = 0;
+  openModal('modal-orphan');
 })();
 
 renderHome();
+// Refresh home every 10s so active timer times stay current
+setInterval(() => { if (document.getElementById('home').classList.contains('active')) renderHome(); }, 10000);
 </script>
 </body>
 </html>
